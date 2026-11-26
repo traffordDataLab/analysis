@@ -1,0 +1,67 @@
+---
+title: "ONS Best-fit 2021 Lower Super Output Areas (LSOA) to 2023 Wards"
+lang: "en-GB"
+output:
+  html_document:
+    theme: flatly
+    self_contained: TRUE
+    toc: false
+    df_print: paged
+---
+
+
+<main>
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=FALSE, message=FALSE, warning=FALSE)
+library(tidyverse) ;
+library(sf) ;
+library(cowplot)
+library(jsonlite)
+```
+<h2>Trafford</h2>
+
+The maps below present the Trafford 2023 wards (black line) and the corresponding 2021 LSOAs (blue areas) that best fit each ward according to the [ONS best-fit lookup](https://geoportal.statistics.gov.uk/datasets/b199ce19005d41538b864259b05d19f5/about). LSOAs are a [geography](https://www.ons.gov.uk/methodology/geography/ukgeographies/censusgeographies/census2021geographies) used by ONS to publish Census 2021 results.
+
+<div class = "row">
+<div class = "col-md-12">
+```{r fig.height=12, fig.width=10}
+lookup_ons <- st_read("https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/LSOA21_WD26_LAD26_EW_LU/FeatureServer/0/query?where=LAD26NM%20%3D%20'TRAFFORD'&outFields=LSOA21CD,LSOA21NM,WD26CD,WD26NM,LAD26CD,LAD26NM&outSR=4326&f=json", quiet = TRUE) %>%
+  select(LSOA21CD, area_name = WD26NM)
+
+
+lsoas_ward <- st_read("https://www.trafforddatalab.io/spatial_data/lsoa/2021/trafford_lsoa_generalised.geojson", quiet = TRUE) %>%
+  select(area_code) %>%
+  left_join(lookup_ons, by = c("area_code"= "LSOA21CD")) %>%
+
+  mutate(area_name = str_wrap(area_name, 18))
+
+boundary <- st_read("https://www.trafforddatalab.io/spatial_data/ward/2023/trafford_ward_full_resolution.geojson", quiet = TRUE) %>%
+  mutate(area_name = str_wrap(gsub(" Ward", "", area_name),width = 18)) %>%
+  arrange(area_name)
+
+plots <- map(boundary$area_name,
+         function(x) {
+           ggplot() +
+             geom_sf(data = filter(lsoas_ward, area_name == x), colour = "#4592ca", fill = "#4592ca", alpha = 0.3, linewidth = 0.1) +
+             geom_sf(data = filter(boundary, area_name == x), colour = "#212121", fill = "transparent", linewidth = 0.8) +
+             labs(title = x, subtitle = NULL, caption = NULL, x = NULL, y = NULL) +
+             coord_sf(crs = st_crs(4326), datum = NA) +
+             theme_void() +
+             theme(plot.margin = unit(c(0.2,0.2,0.2,0.2), "cm"),
+                   strip.text = element_text(family = "Open Sans", size = 10, colour = "#757575", face = "plain"))
+         })
+plot_grid(plotlist = plots, ncol = 4)
+
+```
+</div>
+</div>
+<p class= "rightPar">Contains National Statistics data © and Ordnance Survey data © Crown copyright and database right 2026</p>
+</main>
+
+```{css}
+.rightPar {
+text-align:right;
+color: grey;
+font-size: 14px;
+}
+```
